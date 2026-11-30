@@ -9,7 +9,10 @@ export interface Completion {
 }
 
 export interface LlmProvider {
-  complete(messages: readonly ChatMessage[]): Promise<Completion>;
+  complete(
+    messages: readonly ChatMessage[],
+    excludeModels?: readonly string[],
+  ): Promise<Completion>;
 }
 
 export class ProviderError extends Error {

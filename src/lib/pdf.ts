@@ -4,7 +4,12 @@ import type {
   PDFPageProxy,
 } from 'pdfjs-dist/types/src/display/api';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import { classifyHidden, luminanceRange, type HiddenReason } from './hidden';
+import {
+  appendHiddenFragment,
+  classifyHidden,
+  luminanceRange,
+  type HiddenFragment,
+} from './hidden';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -13,12 +18,7 @@ const VISIBILITY_PAGE_LIMIT = 60;
 
 type Matrix = readonly [number, number, number, number, number, number];
 
-export interface HiddenSpan {
-  page: number;
-  text: string;
-  reason: HiddenReason;
-  fontSizePt: number;
-}
+export type HiddenSpan = HiddenFragment;
 
 export interface ExtractedPage {
   pageNumber: number;
@@ -147,6 +147,7 @@ export async function extractPage(
   const hidden: HiddenSpan[] = [];
   let text = '';
   let previousEnd: { x: number; y: number; height: number } | null = null;
+  let previousHiddenEnd: { x: number; height: number } | null = null;
 
   for (const item of content.items) {
     if (!('str' in item) || item.str.length === 0) continue;
@@ -182,14 +183,24 @@ export async function extractPage(
         luminance,
       );
       if (reason !== null) {
-        hidden.push({
-          page: pageNumber,
-          text: item.str.trim(),
-          reason,
-          fontSizePt: Math.round((heightPx / VISIBILITY_SCALE) * 10) / 10,
-        });
+        const spaced =
+          previousHiddenEnd !== null &&
+          x - previousHiddenEnd.x >
+            Math.max(previousHiddenEnd.height, heightPx, 1) * 0.15;
+        appendHiddenFragment(
+          hidden,
+          {
+            page: pageNumber,
+            text: spaced ? ` ${item.str}` : item.str,
+            reason,
+            fontSizePt: Math.round((heightPx / VISIBILITY_SCALE) * 10) / 10,
+          },
+          previousHiddenEnd !== null,
+        );
+        previousHiddenEnd = { x: x + widthPx, height: heightPx };
         continue;
       }
+      previousHiddenEnd = null;
     }
 
     if (previousEnd !== null) {
@@ -213,6 +224,7 @@ export async function extractPage(
     }
   }
 
+  for (const fragment of hidden) fragment.text = fragment.text.trim();
   return { pageNumber, text: text.replace(/[ \t]+\n/g, '\n').trim(), hidden };
 }
 

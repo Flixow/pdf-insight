@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Analysis } from '../../shared/schema';
 import { downloadJson } from '../lib/files';
+import { formatAmount } from '../lib/format';
 import type { PipelineResult } from '../lib/pipeline';
 import { WarningIcon } from './icons';
 import { Notice } from './Notice';
@@ -19,17 +20,6 @@ const TYPE_LABELS: Record<string, string> = {
   raport: 'Raport',
   inne: 'Inne',
 };
-
-function formatAmount(value: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat('pl-PL', {
-      style: 'currency',
-      currency,
-    }).format(value);
-  } catch {
-    return `${value.toLocaleString('pl-PL')} ${currency}`;
-  }
-}
 
 export function ResultView({ analysis, details, onReset }: Props) {
   const [copied, setCopied] = useState(false);

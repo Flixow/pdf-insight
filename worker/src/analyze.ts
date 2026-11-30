@@ -22,7 +22,7 @@ export interface AnalyzeOutcome {
   piiRedacted: number;
 }
 
-const MAX_ATTEMPTS = 2;
+const MAX_ATTEMPTS = 3;
 
 function newNonce(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(9));
@@ -38,8 +38,9 @@ async function completeValidated<T>(
 ): Promise<{ data: T; model: string }> {
   let conversation = messages;
   let problem = '';
+  const failedModels: string[] = [];
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-    const completion = await provider.complete(conversation);
+    const completion = await provider.complete(conversation, failedModels);
     try {
       const raw = normalizeModelOutput(extractJson(completion.content));
       const parsed = schema.safeParse(raw);
@@ -51,10 +52,11 @@ async function completeValidated<T>(
       problem =
         error instanceof Error ? error.message : 'niepoprawny format JSON';
     }
+    failedModels.push(completion.model);
     conversation = buildRepairMessages(messages, completion.content, problem);
   }
   throw new ProviderError(
-    'Model AI dwukrotnie zwrócił niepoprawny wynik. Spróbuj ponownie.',
+    'Modele AI zwróciły niepoprawny wynik. Spróbuj ponownie.',
     502,
   );
 }
