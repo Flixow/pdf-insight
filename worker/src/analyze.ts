@@ -1,0 +1,98 @@
+import type { z } from 'zod';
+import type { AnalyzeRequest } from '../../shared/api';
+import { neutralizeInstructions } from '../../shared/injection';
+import { extractJson, normalizeModelOutput } from '../../shared/normalize';
+import {
+  formatIssues,
+  mergeOutputSchema,
+  modelOutputSchema,
+} from '../../shared/schema';
+import {
+  buildAnalysisMessages,
+  buildMergeMessages,
+  buildRepairMessages,
+} from './prompt';
+import { ProviderError, type ChatMessage, type LlmProvider } from './provider';
+
+export interface AnalyzeOutcome {
+  data: unknown;
+  model: string;
+  suspiciousLinesRemoved: number;
+}
+
+const MAX_ATTEMPTS = 2;
+
+function newNonce(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(9));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join(
+    '',
+  );
+}
+
+async function completeValidated<T>(
+  provider: LlmProvider,
+  messages: readonly ChatMessage[],
+  schema: z.ZodType<T>,
+): Promise<{ data: T; model: string }> {
+  let conversation = messages;
+  let problem = '';
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+    const completion = await provider.complete(conversation);
+    try {
+      const raw = normalizeModelOutput(extractJson(completion.content));
+      const parsed = schema.safeParse(raw);
+      if (parsed.success) {
+        return { data: parsed.data, model: completion.model };
+      }
+      problem = formatIssues(parsed.error);
+    } catch (error) {
+      problem =
+        error instanceof Error ? error.message : 'niepoprawny format JSON';
+    }
+    conversation = buildRepairMessages(messages, completion.content, problem);
+  }
+  throw new ProviderError(
+    'Model AI dwukrotnie zwrócił niepoprawny wynik. Spróbuj ponownie.',
+    502,
+  );
+}
+
+export async function runAnalysis(
+  request: AnalyzeRequest,
+  provider: LlmProvider,
+): Promise<AnalyzeOutcome> {
+  const nonce = newNonce();
+  if (request.mode === 'merge') {
+    const messages = buildMergeMessages(request.partials, nonce);
+    const result = await completeValidated(
+      provider,
+      messages,
+      mergeOutputSchema,
+    );
+    return {
+      data: result.data,
+      model: result.model,
+      suspiciousLinesRemoved: 0,
+    };
+  }
+  const cleaned = neutralizeInstructions(request.text);
+  const part =
+    request.mode === 'chunk' &&
+    request.chunkIndex !== undefined &&
+    request.chunkCount !== undefined
+      ? { index: request.chunkIndex, count: request.chunkCount }
+      : null;
+  const messages = buildAnalysisMessages(
+    request.fileName,
+    request.pages,
+    cleaned.text,
+    nonce,
+    part,
+  );
+  const result = await completeValidated(provider, messages, modelOutputSchema);
+  return {
+    data: result.data,
+    model: result.model,
+    suspiciousLinesRemoved: cleaned.removed.length,
+  };
+}
