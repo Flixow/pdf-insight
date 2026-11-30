@@ -1,3 +1,5 @@
+import { WarningIcon } from './icons';
+
 interface Props {
   message: string;
   onRetry: (() => void) | null;
@@ -7,6 +9,9 @@ interface Props {
 export function ErrorPanel({ message, onRetry, onReset }: Props) {
   return (
     <section className="panel error-panel" role="alert">
+      <span className="error-icon">
+        <WarningIcon size={26} />
+      </span>
       <h2>Coś poszło nie tak</h2>
       <p>{message}</p>
       <div className="actions">

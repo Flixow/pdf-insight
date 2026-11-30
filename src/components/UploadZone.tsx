@@ -1,4 +1,5 @@
 import { useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+import { UploadIcon } from './icons';
 
 interface Props {
   onFile: (file: File) => void;
@@ -47,22 +48,9 @@ export function UploadZone({ onFile }: Props) {
         }}
         onDrop={onDrop}
       >
-        <svg
-          className="dropzone-icon"
-          viewBox="0 0 24 24"
-          width="40"
-          height="40"
-          aria-hidden="true"
-        >
-          <path
-            d="M12 16V4m0 0l-4 4m4-4l4 4M5 16v3a1 1 0 001 1h12a1 1 0 001-1v-3"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        <span className="dropzone-icon">
+          <UploadIcon size={28} />
+        </span>
         <p className="dropzone-title">Przeciągnij plik PDF tutaj</p>
         <p className="dropzone-or">lub</p>
         <span className="button primary">Wybierz plik</span>

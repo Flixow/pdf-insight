@@ -2,6 +2,8 @@ import { useState } from 'react';
 import type { Analysis } from '../../shared/schema';
 import { downloadJson } from '../lib/files';
 import type { PipelineResult } from '../lib/pipeline';
+import { WarningIcon } from './icons';
+import { Notice } from './Notice';
 import { SecurityBanner } from './SecurityBanner';
 
 interface Props {
@@ -51,11 +53,13 @@ export function ResultView({ analysis, details, onReset }: Props) {
       <div className="result-head">
         <div>
           <h2>{doc.title}</h2>
-          <p className="muted">
-            {doc.fileName} · {TYPE_LABELS[doc.type] ?? doc.type} · {doc.pages}{' '}
-            str. · język: {doc.language}
-            {doc.date !== null && ` · data: ${doc.date}`}
-          </p>
+          <p className="result-file">{doc.fileName}</p>
+          <ul className="meta">
+            <li>{TYPE_LABELS[doc.type] ?? doc.type}</li>
+            <li>{doc.pages} str.</li>
+            <li>język: {doc.language}</li>
+            {doc.date !== null && <li>data: {doc.date}</li>}
+          </ul>
         </div>
         <div className="actions">
           <button
@@ -77,9 +81,14 @@ export function ResultView({ analysis, details, onReset }: Props) {
 
       {details !== null &&
         details.warnings.map((warning) => (
-          <p key={warning} className="notice warn" role="status">
-            {warning}
-          </p>
+          <Notice
+            key={warning}
+            tone="warn"
+            role="status"
+            icon={<WarningIcon />}
+          >
+            <p>{warning}</p>
+          </Notice>
         ))}
 
       <section className="panel" aria-labelledby="summary-title">

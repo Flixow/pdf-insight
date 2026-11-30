@@ -3,6 +3,7 @@ import type { Analysis } from '../shared/schema';
 import { ApiError } from './api/client';
 import { ErrorPanel } from './components/ErrorPanel';
 import { HistoryPanel } from './components/HistoryPanel';
+import { DocumentIcon } from './components/icons';
 import { ProgressPanel } from './components/ProgressPanel';
 import { ResultView } from './components/ResultView';
 import { UploadZone } from './components/UploadZone';
@@ -101,16 +102,16 @@ export function App() {
       <header className="app-header">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true">
-            PI
+            <DocumentIcon size={20} />
           </span>
-          <div>
-            <h1>PDF Insight</h1>
-            <p className="tagline">
-              Wgraj PDF i zobacz podsumowanie oraz dane w formacie JSON.
-            </p>
-          </div>
+          <h1>PDF Insight</h1>
         </div>
       </header>
+      {view.status === 'idle' && (
+        <p className="tagline">
+          Wgraj PDF i zobacz podsumowanie oraz dane w formacie JSON.
+        </p>
+      )}
 
       <main className="app-main" id="main">
         {view.status === 'idle' && (
