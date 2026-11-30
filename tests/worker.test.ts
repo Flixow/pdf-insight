@@ -26,16 +26,16 @@ const good = {
 
 class ScriptedProvider implements LlmProvider {
   readonly calls: ChatMessage[][] = [];
-  readonly skips: (number | undefined)[] = [];
+  readonly excluded: string[][] = [];
 
   constructor(private readonly outputs: string[]) {}
 
   complete(
     messages: readonly ChatMessage[],
-    skipModels?: number,
+    excludeModels: readonly string[] = [],
   ): Promise<Completion> {
     this.calls.push([...messages]);
-    this.skips.push(skipModels);
+    this.excluded.push([...excludeModels]);
     const content = this.outputs.shift();
     if (content === undefined) throw new Error('no more outputs');
     return Promise.resolve({ content, model: 'test:free' });
@@ -56,7 +56,7 @@ describe('runAnalysis', () => {
     ]);
     const outcome = await runAnalysis(request, provider);
     expect(provider.calls).toHaveLength(2);
-    expect(provider.skips).toEqual([0, 1]);
+    expect(provider.excluded).toEqual([[], ['test:free']]);
     expect(outcome.data).toMatchObject({ summary: good.summary });
   });
 

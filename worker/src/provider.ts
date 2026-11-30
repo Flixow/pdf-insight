@@ -11,7 +11,7 @@ export interface Completion {
 export interface LlmProvider {
   complete(
     messages: readonly ChatMessage[],
-    skipModels?: number,
+    excludeModels?: readonly string[],
   ): Promise<Completion>;
 }
 

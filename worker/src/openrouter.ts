@@ -46,10 +46,12 @@ export class OpenRouterProvider implements LlmProvider {
 
   async complete(
     messages: readonly ChatMessage[],
-    skipModels = 0,
+    excludeModels: readonly string[] = [],
   ): Promise<Completion> {
     let lastError = 'brak odpowiedzi';
-    for (const model of this.models.slice(skipModels)) {
+    for (const model of this.models.filter(
+      (candidate) => !excludeModels.includes(candidate),
+    )) {
       const remaining = TOTAL_BUDGET_MS - (Date.now() - this.started);
       if (remaining < 5_000 || this.upstreamCalls >= MAX_UPSTREAM_CALLS) break;
       this.upstreamCalls += 1;
