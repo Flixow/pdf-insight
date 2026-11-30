@@ -7,8 +7,8 @@ import {
 } from './provider';
 
 const ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
-const PER_MODEL_TIMEOUT_MS = 40_000;
-const TOTAL_BUDGET_MS = 80_000;
+const PER_MODEL_TIMEOUT_MS = 70_000;
+const TOTAL_BUDGET_MS = 110_000;
 
 const completionSchema = z.object({
   choices: z
@@ -83,6 +83,7 @@ export class OpenRouterProvider implements LlmProvider {
         temperature: 0,
         max_tokens: 2500,
         response_format: { type: 'json_object' },
+        reasoning: { enabled: false },
       }),
       signal: AbortSignal.timeout(timeoutMs),
     });

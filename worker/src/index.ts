@@ -126,7 +126,10 @@ async function handleAnalyze(
         mode: parsed.data.mode,
         data: outcome.data,
         model: outcome.model,
-        security: { suspiciousLinesRemoved: outcome.suspiciousLinesRemoved },
+        security: {
+          suspiciousLinesRemoved: outcome.suspiciousLinesRemoved,
+          piiRedacted: outcome.piiRedacted,
+        },
       },
       200,
       headers,
