@@ -7,7 +7,7 @@ import {
 } from '../../shared/api';
 import type { MergeOutput, ModelOutput } from '../../shared/schema';
 
-const REQUEST_TIMEOUT_MS = 90_000;
+const REQUEST_TIMEOUT_MS = 120_000;
 
 export class ApiError extends Error {
   readonly retryable: boolean;
@@ -90,7 +90,6 @@ function parseData<T>(schema: z.ZodType<T>, data: unknown): T {
 
 export async function analyzeText(
   mode: 'single' | 'chunk',
-  fileName: string,
   pages: number,
   text: string,
   chunkIndex?: number,
@@ -98,7 +97,6 @@ export async function analyzeText(
 ): Promise<ModelOutput> {
   const data = await post({
     mode,
-    fileName,
     pages,
     text,
     ...(chunkIndex === undefined ? {} : { chunkIndex }),
@@ -108,10 +106,9 @@ export async function analyzeText(
 }
 
 export async function mergePartials(
-  fileName: string,
   pages: number,
   partials: ModelOutput[],
 ): Promise<MergeOutput> {
-  const data = await post({ mode: 'merge', fileName, pages, partials });
+  const data = await post({ mode: 'merge', pages, partials });
   return parseData(mergeOutputSchema, data);
 }

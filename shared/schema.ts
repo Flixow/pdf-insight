@@ -136,6 +136,7 @@ export const dateEntrySchema = z.object({
 export const securityReportSchema = z.object({
   hiddenTextRemoved: z.number().int().nonnegative(),
   suspiciousLinesRemoved: z.number().int().nonnegative(),
+  piiMasked: z.number().int().nonnegative(),
   ocrPages: z.array(z.number().int().positive()),
 });
 

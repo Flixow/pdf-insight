@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import type { AnalyzeRequest } from '../../shared/api';
 import { neutralizeInstructions } from '../../shared/injection';
+import { maskPii } from '../../shared/pii';
 import { extractJson, normalizeModelOutput } from '../../shared/normalize';
 import {
   formatIssues,
@@ -18,6 +19,7 @@ export interface AnalyzeOutcome {
   data: unknown;
   model: string;
   suspiciousLinesRemoved: number;
+  piiRedacted: number;
 }
 
 const MAX_ATTEMPTS = 2;
@@ -73,9 +75,11 @@ export async function runAnalysis(
       data: result.data,
       model: result.model,
       suspiciousLinesRemoved: 0,
+      piiRedacted: 0,
     };
   }
   const cleaned = neutralizeInstructions(request.text);
+  const masked = maskPii(cleaned.text, 'redact');
   const part =
     request.mode === 'chunk' &&
     request.chunkIndex !== undefined &&
@@ -83,9 +87,8 @@ export async function runAnalysis(
       ? { index: request.chunkIndex, count: request.chunkCount }
       : null;
   const messages = buildAnalysisMessages(
-    request.fileName,
     request.pages,
-    cleaned.text,
+    masked.text,
     nonce,
     part,
   );
@@ -94,5 +97,6 @@ export async function runAnalysis(
     data: result.data,
     model: result.model,
     suspiciousLinesRemoved: cleaned.removed.length,
+    piiRedacted: masked.total,
   };
 }

@@ -8,6 +8,7 @@ import {
   type ModelOutput,
 } from '../../shared/schema';
 import { analyzeText, mergePartials } from '../api/client';
+import { maskPii, restoreDeep } from '../../shared/pii';
 import { splitIntoChunks } from './chunk';
 import { hasPdfSignature } from './files';
 import { groundAmounts } from './grounding';
@@ -197,6 +198,8 @@ export async function analyzePdf(
       'Dokument jest bardzo długi: analizie podlega tylko jego początkowa część.',
     );
   }
+  const masked = maskPii(text, 'reversible');
+  const modelText = masked.text;
 
   let analysisPart: {
     document: ModelOutput['document'];
@@ -205,13 +208,13 @@ export async function analyzePdf(
     lists: MergedLists;
   };
 
-  if (text.length <= LIMITS.singleRequestChars) {
+  if (modelText.length <= LIMITS.singleRequestChars) {
     onProgress({
       step: 'analysis',
       message: 'Analiza AI…',
       fraction: null,
     });
-    const single = await analyzeText('single', file.name, pageCount, text);
+    const single = await analyzeText('single', pageCount, modelText);
     analysisPart = {
       document: single.document,
       summary: single.summary,
@@ -219,7 +222,7 @@ export async function analyzePdf(
       lists: mergeLists([single]),
     };
   } else {
-    const chunks = splitIntoChunks(text, LIMITS.chunkChars);
+    const chunks = splitIntoChunks(modelText, LIMITS.chunkChars);
     let done = 0;
     onProgress({
       step: 'analysis',
@@ -232,7 +235,6 @@ export async function analyzePdf(
       async (chunk, index) => {
         const result = await analyzeText(
           'chunk',
-          file.name,
           pageCount,
           chunk,
           index,
@@ -254,7 +256,7 @@ export async function analyzePdf(
     });
     const merged =
       partials.length > 1
-        ? await mergePartials(file.name, pageCount, partials)
+        ? await mergePartials(pageCount, partials)
         : (partials[0] as ModelOutput);
     analysisPart = {
       document: merged.document,
@@ -263,6 +265,7 @@ export async function analyzePdf(
       lists: mergeLists(partials),
     };
   }
+  analysisPart = restoreDeep(analysisPart, masked.mapping);
 
   const grounded = groundAmounts(analysisPart.lists.amounts, text);
   if (grounded.dropped.length > 0) {
@@ -286,6 +289,7 @@ export async function analyzePdf(
     security: {
       hiddenTextRemoved: hiddenSpans.length,
       suspiciousLinesRemoved: suspiciousLines.length,
+      piiMasked: masked.total,
       ocrPages,
     },
   };

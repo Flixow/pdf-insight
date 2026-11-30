@@ -32,6 +32,7 @@ describe('analysisSchema', () => {
         security: {
           hiddenTextRemoved: 1,
           suspiciousLinesRemoved: 0,
+          piiMasked: 2,
           ocrPages: [11],
         },
       }).success,

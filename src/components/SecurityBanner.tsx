@@ -56,6 +56,13 @@ export function SecurityBanner({ security, details }: Props) {
           )}
         </section>
       )}
+      {security.piiMasked > 0 && (
+        <p className="notice info" role="status">
+          Przed wysłaniem do modelu AI zamaskowano {security.piiMasked} danych
+          osobowych (imiona i nazwiska, e-mail, telefon, PESEL, NIP, IBAN).
+          Wartości zostały przywrócone w wyniku lokalnie, w Twojej przeglądarce.
+        </p>
+      )}
       {security.ocrPages.length > 0 && (
         <p className="notice info" role="status">
           Strony rozpoznane przez OCR (skan bez warstwy tekstowej):{' '}

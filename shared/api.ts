@@ -1,9 +1,5 @@
 import { z } from 'zod';
-import {
-  mergeOutputSchema,
-  modelOutputSchema,
-  securityReportSchema,
-} from './schema';
+import { mergeOutputSchema, modelOutputSchema } from './schema';
 
 export const LIMITS = {
   maxFileBytes: 10 * 1024 * 1024,
@@ -16,7 +12,6 @@ export const LIMITS = {
 } as const;
 
 const baseRequest = z.object({
-  fileName: z.string().trim().min(1).max(255),
   pages: z.number().int().positive().max(2000),
 });
 
@@ -41,7 +36,10 @@ export const analyzeResponseSchema = z.discriminatedUnion('ok', [
     mode: z.enum(['single', 'chunk', 'merge']),
     data: z.unknown(),
     model: z.string(),
-    security: securityReportSchema.pick({ suspiciousLinesRemoved: true }),
+    security: z.object({
+      suspiciousLinesRemoved: z.number().int().nonnegative(),
+      piiRedacted: z.number().int().nonnegative(),
+    }),
   }),
   z.object({
     ok: z.literal(false),
