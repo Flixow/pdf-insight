@@ -3,6 +3,15 @@ import { formatIssues } from '../../shared/schema';
 import { runAnalysis } from './analyze';
 import { OpenRouterProvider } from './openrouter';
 import { ProviderError } from './provider';
+import {
+  cacheKey,
+  CACHE_TTL_SECONDS,
+  DAILY_LIMIT_PER_IP,
+  dailyKey,
+  dailyUsage,
+  recordUsage,
+  type KvStore,
+} from './quota';
 import { MemoryRateLimiter } from './ratelimit';
 
 interface RateLimitBinding {
@@ -14,9 +23,10 @@ export interface Env {
   ALLOWED_ORIGINS: string;
   MODELS: string;
   RATE_LIMITER?: RateLimitBinding;
+  CACHE?: KvStore;
 }
 
-const memoryLimiter = new MemoryRateLimiter(10, 60_000);
+const memoryLimiter = new MemoryRateLimiter(12, 60_000);
 
 function allowedOrigins(env: Env): string[] {
   return env.ALLOWED_ORIGINS.split(',')
@@ -113,6 +123,25 @@ async function handleAnalyze(
       headers,
     );
   }
+  const store = env.CACHE;
+  const cacheId = store ? await cacheKey(parsed.data) : null;
+  const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
+  let usageKey: string | null = null;
+  let used = 0;
+  if (store && cacheId !== null) {
+    const hit = await store.get(cacheId);
+    if (hit !== null) return json(JSON.parse(hit), 200, headers);
+    usageKey = await dailyKey(ip, new Date());
+    used = await dailyUsage(store, usageKey);
+    if (used >= DAILY_LIMIT_PER_IP) {
+      return failure(
+        'daily_limit',
+        'Dzienny limit analiz dla Twojego adresu został wykorzystany (darmowe modele mają ograniczoną liczbę zapytań). Spróbuj jutro.',
+        429,
+        headers,
+      );
+    }
+  }
   try {
     const provider = new OpenRouterProvider(
       env.OPENROUTER_API_KEY,
@@ -120,20 +149,23 @@ async function handleAnalyze(
       allowedOrigins(env)[0] ?? 'https://openrouter.ai',
     );
     const outcome = await runAnalysis(parsed.data, provider);
-    return json(
-      {
-        ok: true,
-        mode: parsed.data.mode,
-        data: outcome.data,
-        model: outcome.model,
-        security: {
-          suspiciousLinesRemoved: outcome.suspiciousLinesRemoved,
-          piiRedacted: outcome.piiRedacted,
-        },
+    const body = {
+      ok: true,
+      mode: parsed.data.mode,
+      data: outcome.data,
+      model: outcome.model,
+      security: {
+        suspiciousLinesRemoved: outcome.suspiciousLinesRemoved,
+        piiRedacted: outcome.piiRedacted,
       },
-      200,
-      headers,
-    );
+    };
+    if (store && cacheId !== null && usageKey !== null) {
+      await store.put(cacheId, JSON.stringify(body), {
+        expirationTtl: CACHE_TTL_SECONDS,
+      });
+      await recordUsage(store, usageKey, used);
+    }
+    return json(body, 200, headers);
   } catch (error) {
     if (error instanceof ProviderError) {
       return failure('provider_error', error.message, error.status, headers);

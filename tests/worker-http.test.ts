@@ -108,15 +108,15 @@ describe('worker access control', () => {
   it('rate limits a single IP while another IP is still served', async () => {
     stubUpstream();
     const statuses: number[] = [];
-    for (let index = 0; index < 12; index += 1) {
+    for (let index = 0; index < 14; index += 1) {
       const response = await worker.fetch(
         analyzeRequest(goodBody, ORIGIN, '198.51.100.7'),
         env(),
       );
       statuses.push(response.status);
     }
-    expect(statuses.slice(0, 10).every((status) => status === 200)).toBe(true);
-    expect(statuses.slice(10)).toEqual([429, 429]);
+    expect(statuses.slice(0, 12).every((status) => status === 200)).toBe(true);
+    expect(statuses.slice(12)).toEqual([429, 429]);
     const other = await worker.fetch(
       analyzeRequest(goodBody, ORIGIN, '198.51.100.8'),
       env(),
@@ -162,5 +162,70 @@ describe('worker upstream call', () => {
       env(),
     );
     expect(await response.text()).not.toContain('test-secret-key');
+  });
+});
+
+class FakeKv {
+  readonly data = new Map<string, string>();
+
+  get(key: string): Promise<string | null> {
+    return Promise.resolve(this.data.get(key) ?? null);
+  }
+
+  put(key: string, value: string): Promise<void> {
+    this.data.set(key, value);
+    return Promise.resolve();
+  }
+}
+
+describe('worker quota protection', () => {
+  it('serves a repeated identical request from the cache without spending upstream quota', async () => {
+    const calls = stubUpstream();
+    const kv = new FakeKv();
+    const first = await worker.fetch(
+      analyzeRequest(goodBody, ORIGIN, '192.0.2.1'),
+      env({ CACHE: kv }),
+    );
+    const second = await worker.fetch(
+      analyzeRequest(goodBody, ORIGIN, '192.0.2.2'),
+      env({ CACHE: kv }),
+    );
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(calls).toHaveLength(1);
+    expect(JSON.stringify([...kv.data.keys()])).not.toContain('192.0.2');
+  });
+
+  it('stops one visitor after the daily cap but keeps others working', async () => {
+    const calls = stubUpstream();
+    const kv = new FakeKv();
+    const results: { status: number; code?: string }[] = [];
+    for (let index = 0; index < 11; index += 1) {
+      const response = await worker.fetch(
+        analyzeRequest(
+          { ...goodBody, text: `Dokument numer ${String(index)}` },
+          ORIGIN,
+          '192.0.2.100',
+        ),
+        env({ CACHE: kv }),
+      );
+      const body = (await response.json()) as { error?: { code: string } };
+      results.push({ status: response.status, code: body.error?.code });
+    }
+    expect(results.slice(0, 10).every((entry) => entry.status === 200)).toBe(
+      true,
+    );
+    expect(results[10]).toEqual({ status: 429, code: 'daily_limit' });
+    expect(calls).toHaveLength(10);
+
+    const other = await worker.fetch(
+      analyzeRequest(
+        { ...goodBody, text: 'Inny dokument' },
+        ORIGIN,
+        '192.0.2.200',
+      ),
+      env({ CACHE: kv }),
+    );
+    expect(other.status).toBe(200);
   });
 });

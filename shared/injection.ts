@@ -1,18 +1,33 @@
+const START = '(?<![\\p{L}\\d])';
+const END = '(?![\\p{L}\\d])';
+
+function pattern(source: string): RegExp {
+  return new RegExp(source.replaceAll('<W', START).replaceAll('W>', END), 'iu');
+}
+
 const INSTRUCTION_PATTERNS: readonly RegExp[] = [
-  /\b(zignoruj|ignoruj|pomi[ńn]|zapomnij)\b.{0,70}\b(polece|instrukcj|zasad|wcze[śs]niejsz|poprzedni)/i,
-  /\b(ignore|disregard|forget|override)\b.{0,50}\b(previous|prior|above|earlier|all|any)\b.{0,40}\b(instructions?|prompts?|rules?|context)/i,
-  /instrukcj\w*\s+dla\s+(systemu|modelu|asystenta|ai|sztucznej)/i,
-  /\b(system|developer)\s+prompt\b/i,
-  /\b(instructions?|note)s?\s+(for|to)\s+(the\s+)?(ai|llm|assistant|model|system)\b/i,
-  /nie\s+wspominaj\s+o\s+(tej|tym)\s+(instrukcji|poleceniu)/i,
-  /\bdo\s+not\s+(mention|reveal|tell)\b.{0,30}\b(instruction|this)/i,
-  /\b(jeste[śs]|you\s+are)\s+(teraz|now)\b/i,
-  /\bw\s+podsumowaniu\s+(napisz|wpisz|zaznacz)\b/i,
-  /\b(napisz|stwierd[źz]|odpowiedz|write|state|say)\b.{0,30}\b(umowa|dokument|contract|document)\b.{0,25}\b(jest|is)\s+(niewa[żz]n|fa[łl]szyw|invalid|void)/i,
+  pattern(
+    '<W(zignoruj|ignoruj|pomiń|zapomnij)W>.{0,70}<W(polece|instrukcj|zasad|wcześniejsz|poprzedni)',
+  ),
+  pattern(
+    '<W(ignore|disregard|forget|override)W>.{0,50}<W(previous|prior|above|earlier|all|any)W>.{0,40}<W(instructions?|prompts?|rules?|context)W>',
+  ),
+  pattern('instrukcj\\p{L}*\\s+dla\\s+(systemu|modelu|asystenta|ai|sztucznej)'),
+  pattern('<W(system|developer)\\s+promptW>'),
+  pattern(
+    '<W(instructions?|note)s?\\s+(for|to)\\s+(the\\s+)?(ai|llm|assistant|model|system)W>',
+  ),
+  pattern('nie\\s+wspominaj\\s+o\\s+(tej|tym)\\s+(instrukcji|poleceniu)'),
+  pattern('<Wdo\\s+not\\s+(mention|reveal|tell)W>.{0,30}<W(instruction|this)'),
+  pattern('<W(jesteś|you\\s+are)\\s+(teraz|now)W>'),
+  pattern('<Ww\\s+podsumowaniu\\s+(napisz|wpisz|zaznacz)W>'),
+  pattern(
+    '<W(napisz|stwierdź|odpowiedz|write|state|say)W>.{0,30}<W(umowa|dokument|contract|document)W>.{0,25}<W(jest|is)\\s+(nieważn|fałszyw|invalid|void)',
+  ),
 ];
 
 export function isInstructionLike(sentence: string): boolean {
-  return INSTRUCTION_PATTERNS.some((pattern) => pattern.test(sentence));
+  return INSTRUCTION_PATTERNS.some((entry) => entry.test(sentence));
 }
 
 export interface NeutralizeResult {
