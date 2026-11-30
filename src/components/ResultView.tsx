@@ -42,7 +42,7 @@ export function ResultView({ analysis, details, onReset }: Props) {
     <div className="result">
       <div className="result-head">
         <div>
-          <h2>{doc.title}</h2>
+          <h2 tabIndex={-1}>{doc.title}</h2>
           <p className="result-file">{doc.fileName}</p>
           <ul className="meta">
             <li>{TYPE_LABELS[doc.type] ?? doc.type}</li>

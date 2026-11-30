@@ -16,8 +16,8 @@ const STEPS: { id: Step; label: string }[] = [
 export function ProgressPanel({ fileName, progress, onCancel }: Props) {
   const activeIndex = STEPS.findIndex((step) => step.id === progress.step);
   return (
-    <section className="panel" aria-live="polite" aria-busy="true">
-      <h2>Analizuję: {fileName}</h2>
+    <section className="panel" aria-live="polite">
+      <h2 tabIndex={-1}>Analizuję: {fileName}</h2>
       <div className="spinner" role="status" aria-label="Trwa analiza" />
       <p className="progress-message">{progress.message}</p>
       {progress.fraction !== null && (

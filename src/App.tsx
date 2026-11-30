@@ -44,10 +44,21 @@ export function App() {
   const [history, setHistory] = useState<HistoryEntry[]>(() => loadHistory());
   const lastFile = useRef<File | null>(null);
   const runId = useRef(0);
+  const mainRef = useRef<HTMLElement>(null);
+  const shownStatus = useRef(view.status);
 
   useEffect(() => {
     saveHistory(history);
   }, [history]);
+
+  useEffect(() => {
+    if (shownStatus.current === view.status) return;
+    shownStatus.current = view.status;
+    // The old view is gone; move focus into the new one so keyboard and screen-reader users are not left on <body>.
+    mainRef.current
+      ?.querySelector<HTMLElement>(view.status === 'idle' ? '.dropzone' : 'h2')
+      ?.focus();
+  }, [view.status]);
 
   const run = useCallback(async (file: File) => {
     lastFile.current = file;
@@ -107,15 +118,13 @@ export function App() {
           <h1>PDF Insight</h1>
         </div>
       </header>
-      {view.status === 'idle' && (
-        <p className="tagline">
-          Wgraj PDF i zobacz podsumowanie oraz dane w formacie JSON.
-        </p>
-      )}
 
-      <main className="app-main" id="main">
+      <main className="app-main" id="main" ref={mainRef}>
         {view.status === 'idle' && (
           <>
+            <p className="tagline">
+              Wgraj PDF i zobacz podsumowanie oraz dane w formacie JSON.
+            </p>
             <UploadZone onFile={handleFile} />
             <HistoryPanel
               entries={history}
