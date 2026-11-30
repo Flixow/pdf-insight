@@ -8,7 +8,8 @@ import {
 
 const ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 const PER_MODEL_TIMEOUT_MS = 30_000;
-const TOTAL_BUDGET_MS = 110_000;
+const TOTAL_BUDGET_MS = 100_000;
+const MAX_UPSTREAM_CALLS = 4;
 
 const completionSchema = z.object({
   choices: z
@@ -29,6 +30,8 @@ export function onlyFreeModels(configured: string): string[] {
 
 export class OpenRouterProvider implements LlmProvider {
   private readonly models: readonly string[];
+  private readonly started = Date.now();
+  private upstreamCalls = 0;
 
   constructor(
     private readonly apiKey: string,
@@ -45,11 +48,11 @@ export class OpenRouterProvider implements LlmProvider {
     messages: readonly ChatMessage[],
     skipModels = 0,
   ): Promise<Completion> {
-    const started = Date.now();
     let lastError = 'brak odpowiedzi';
     for (const model of this.models.slice(skipModels)) {
-      const remaining = TOTAL_BUDGET_MS - (Date.now() - started);
-      if (remaining < 5_000) break;
+      const remaining = TOTAL_BUDGET_MS - (Date.now() - this.started);
+      if (remaining < 5_000 || this.upstreamCalls >= MAX_UPSTREAM_CALLS) break;
+      this.upstreamCalls += 1;
       try {
         const content = await this.call(
           model,
