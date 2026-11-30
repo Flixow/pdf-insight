@@ -7,7 +7,7 @@ import {
 } from './provider';
 
 const ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
-const PER_MODEL_TIMEOUT_MS = 70_000;
+const PER_MODEL_TIMEOUT_MS = 30_000;
 const TOTAL_BUDGET_MS = 110_000;
 
 const completionSchema = z.object({
@@ -41,10 +41,13 @@ export class OpenRouterProvider implements LlmProvider {
     }
   }
 
-  async complete(messages: readonly ChatMessage[]): Promise<Completion> {
+  async complete(
+    messages: readonly ChatMessage[],
+    skipModels = 0,
+  ): Promise<Completion> {
     const started = Date.now();
     let lastError = 'brak odpowiedzi';
-    for (const model of this.models) {
+    for (const model of this.models.slice(skipModels)) {
       const remaining = TOTAL_BUDGET_MS - (Date.now() - started);
       if (remaining < 5_000) break;
       try {

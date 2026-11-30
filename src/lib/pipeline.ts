@@ -10,6 +10,7 @@ import {
 import { analyzeText, mergePartials } from '../api/client';
 import { maskPii, restoreDeep } from '../../shared/pii';
 import { splitIntoChunks } from './chunk';
+import { droppedAmountsWarning } from './format';
 import { hasPdfSignature } from './files';
 import { groundAmounts } from './grounding';
 import { extractAllPages, openPdf, PdfReadError, type HiddenSpan } from './pdf';
@@ -211,7 +212,7 @@ export async function analyzePdf(
   if (modelText.length <= LIMITS.singleRequestChars) {
     onProgress({
       step: 'analysis',
-      message: 'Analiza AI…',
+      message: 'Analiza AI… zwykle kilka do kilkunastu sekund',
       fraction: null,
     });
     const single = await analyzeText('single', pageCount, modelText);
@@ -269,9 +270,7 @@ export async function analyzePdf(
 
   const grounded = groundAmounts(analysisPart.lists.amounts, text);
   if (grounded.dropped.length > 0) {
-    warnings.push(
-      `Pominięto ${String(grounded.dropped.length)} kwot, których nie ma w tekście dokumentu (możliwa halucynacja modelu).`,
-    );
+    warnings.push(droppedAmountsWarning(grounded.dropped.length));
   }
 
   const candidate = {

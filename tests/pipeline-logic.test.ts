@@ -4,6 +4,7 @@ import { splitIntoChunks } from '../src/lib/chunk';
 import { groundAmounts } from '../src/lib/grounding';
 import { addEntry, HISTORY_LIMIT, parseHistory } from '../src/lib/history';
 import { validateFileMeta } from '../src/lib/files';
+import { droppedAmountsWarning, formatAmount } from '../src/lib/format';
 
 describe('normalizeModelOutput and extractJson', () => {
   it('repairs typical free-model quirks before validation', () => {
@@ -123,5 +124,22 @@ describe('validateFileMeta', () => {
       validateFileMeta({ name: 'a.pdf', type: 'application/pdf', size: 1024 })
         .ok,
     ).toBe(true);
+  });
+});
+
+describe('Polish copy and amount formatting', () => {
+  it('uses the right plural form for dropped amounts', () => {
+    expect(droppedAmountsWarning(1)).toContain('Pominięto 1 kwotę, której');
+    expect(droppedAmountsWarning(3)).toContain('Pominięto 3 kwoty, których');
+    expect(droppedAmountsWarning(5)).toContain('Pominięto 5 kwot, których');
+    expect(droppedAmountsWarning(12)).toContain('Pominięto 12 kwot,');
+    expect(droppedAmountsWarning(22)).toContain('Pominięto 22 kwoty,');
+  });
+
+  it('formats every currency the same way, with grouping and the ISO code', () => {
+    const normalize = (value: string) => value.replace(/\s/g, ' ');
+    expect(normalize(formatAmount(8600, 'EUR'))).toBe('8 600,00 EUR');
+    expect(normalize(formatAmount(890, 'USD'))).toBe('890,00 USD');
+    expect(normalize(formatAmount(184500, 'PLN'))).toBe('184 500,00 PLN');
   });
 });
