@@ -12,7 +12,7 @@ export function ErrorPanel({ message, onRetry, onReset }: Props) {
       <span className="error-icon">
         <WarningIcon size={26} />
       </span>
-      <h2>Coś poszło nie tak</h2>
+      <h2 tabIndex={-1}>Coś poszło nie tak</h2>
       <p>{message}</p>
       <div className="actions">
         {onRetry !== null && (

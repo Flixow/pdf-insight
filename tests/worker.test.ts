@@ -60,17 +60,12 @@ describe('runAnalysis', () => {
     expect(outcome.data).toMatchObject({ summary: good.summary });
   });
 
-  it('fails after a bounded number of attempts instead of looping', async () => {
-    const provider = new ScriptedProvider([
-      '{}',
-      '{}',
-      '{}',
-      JSON.stringify(good),
-    ]);
+  it('gives up after exactly one retry, as the brief requires', async () => {
+    const provider = new ScriptedProvider(['{}', '{}', JSON.stringify(good)]);
     await expect(runAnalysis(request, provider)).rejects.toThrow(
       /niepoprawny wynik/,
     );
-    expect(provider.calls).toHaveLength(3);
+    expect(provider.calls).toHaveLength(2);
   });
 
   it('never passes the injected instruction to the model and wraps text as untrusted data', async () => {

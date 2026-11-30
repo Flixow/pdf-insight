@@ -22,7 +22,8 @@ export interface AnalyzeOutcome {
   piiRedacted: number;
 }
 
-const MAX_ATTEMPTS = 3;
+// Brief, section 04: an invalid AI answer gets exactly one retry (on the next model), then an error.
+const MAX_ATTEMPTS = 2;
 
 function newNonce(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(9));

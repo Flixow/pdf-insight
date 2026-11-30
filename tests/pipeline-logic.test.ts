@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LIMITS } from '../shared/api';
 import { extractJson, normalizeModelOutput } from '../shared/normalize';
 import { splitIntoChunks } from '../src/lib/chunk';
 import { groundAmounts } from '../src/lib/grounding';
@@ -72,6 +73,21 @@ describe('splitIntoChunks', () => {
   it('hard-splits a single oversized block', () => {
     const chunks = splitIntoChunks('y'.repeat(250), 100);
     expect(chunks).toHaveLength(3);
+  });
+
+  it('fits the longest allowed document into the Worker rate limit', () => {
+    // Pages are joined as blocks of a few thousand characters (src/lib/pipeline.ts).
+    const page = `[[Strona 1]]\n${'z'.repeat(4_000)}`;
+    const pages = Array.from({ length: 40 }, () => page).join('\n\n');
+    const text = pages.slice(0, LIMITS.maxTotalChars);
+    const requests = splitIntoChunks(text, LIMITS.chunkChars).length + 1; // + merge
+    // worker/wrangler.toml: ratelimits simple = { limit = 10, period = 60 } per IP.
+    expect(requests).toBeLessThanOrEqual(10);
+    expect(
+      splitIntoChunks(text, LIMITS.chunkChars).every(
+        (chunk) => chunk.length <= LIMITS.maxTextCharsPerRequest,
+      ),
+    ).toBe(true);
   });
 });
 

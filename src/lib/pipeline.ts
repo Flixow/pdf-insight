@@ -173,6 +173,8 @@ export async function analyzePdf(
       );
     }
   }
+  // Text and OCR are done; release the parsed document and its pdf.js worker.
+  void pdf.loadingTask.destroy();
 
   const assembled = pages
     .map((page) => {

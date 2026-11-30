@@ -55,22 +55,23 @@ export function UploadZone({ onFile }: Props) {
         <p className="dropzone-or">lub</p>
         <span className="button primary">Wybierz plik</span>
         <p id="upload-hint" className="hint">
-          Tylko PDF, maksymalnie 10 MB. Skany są rozpoznawane przez OCR.
+          Tylko PDF, maksymalnie 10 MB. Skany są rozpoznawane przez OCR. Tekst
+          pliku jest wysyłany do modelu AI.
         </p>
-        <input
-          ref={inputRef}
-          type="file"
-          accept="application/pdf,.pdf"
-          className="visually-hidden"
-          tabIndex={-1}
-          aria-label="Wybierz plik PDF"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = '';
-            if (file) onFile(file);
-          }}
-        />
       </div>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="application/pdf,.pdf"
+        className="visually-hidden"
+        tabIndex={-1}
+        aria-label="Wybierz plik PDF"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (file) onFile(file);
+        }}
+      />
     </section>
   );
 }
