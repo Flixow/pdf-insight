@@ -19,7 +19,7 @@ Aplikacja webowa, która wczytuje plik PDF, tworzy jego krótkie podsumowanie i 
 | F-05 widok i eksport   | sekcje wyników, podgląd JSON, kopiowanie, pobranie `.json`                    |
 | F-06 stany UI          | stan pusty, ładowanie z etapami, błąd z ponowieniem                           |
 | F-07 publiczne demo    | GitHub Pages, deploy z GitHub Actions                                         |
-| F-08 długie dokumenty  | dzielenie na fragmenty (~14 tys. znaków), analiza po 2 równolegle, scalanie   |
+| F-08 długie dokumenty  | dzielenie na fragmenty (~28 tys. znaków, najwyżej ok. 8 zapytań), po 2 naraz  |
 | F-09 historia          | ostatnie 10 wyników w `localStorage`, ponowne otwarcie, usuwanie              |
 | F-10 OCR               | `tesseract.js` (pol+eng) w przeglądarce dla stron bez warstwy tekstowej       |
 
@@ -52,7 +52,7 @@ tests/          Vitest
 - **Proxy na Cloudflare Worker.** Darmowy, bez usypiania, sekret poza repozytorium. GitHub Pages jest statyczny, więc klucz nie może być w przeglądarce.
 - **Tylko darmowe modele OpenRouter (`:free`).** Worker ma stałą listę modeli i próbuje kolejnych, gdy poprzedni jest przeciążony. Klient nie wybiera modelu.
 - **Jedna wspólna biblioteka `shared/`.** Ten sam schemat Zod, normalizacja odpowiedzi i maskowanie PII działają w przeglądarce i w Workerze, więc nie ma rozjazdu reguł.
-- **Normalizacja przed walidacją.** Darmowe modele często zwracają `"184 500,00"` zamiast liczby albo `zł` zamiast `PLN`. Normalizujemy to deterministycznie, a dopiero potem walidujemy. Zła odpowiedź = ponowna próba z opisem błędu, za każdym razem na kolejnym modelu z listy (najwyżej 3 próby), potem komunikat po polsku.
+- **Normalizacja przed walidacją.** Darmowe modele często zwracają `"184 500,00"` zamiast liczby albo `zł` zamiast `PLN`. Normalizujemy to deterministycznie, a dopiero potem walidujemy. Zła odpowiedź = jedna ponowna próba z opisem błędu na kolejnym modelu z listy (jak w briefie), potem komunikat po polsku.
 - **Kwoty zawsze osobno dla walut i bez wymyślonych sum.** Aneks, który zmienia kwotę, daje dwie pozycje z kontekstem (np. abonament 12 300 PLN i 13 100 PLN od 1.04.2027).
 - **Uziemienie kwot.** Kwota zwrócona przez model, której wartości nie ma w tekście dokumentu, jest odrzucana, a użytkownik dostaje ostrzeżenie.
 - **OCR po stronie przeglądarki.** Skany nie opuszczają urządzenia, nie ma kosztu API. Wada: model językowy pobiera się z CDN przy pierwszym użyciu.
@@ -67,8 +67,8 @@ Każdy punkt jest pokryty testami w `tests/` (uruchom `pnpm test`).
    - CORS: wyłącznie `https://flixow.github.io`. Żądanie z innego `Origin` lub bez niego dostaje 403 zanim cokolwiek zostanie wysłane dalej.
    - Limit rozmiaru: ciało żądania max 400 kB, tekst max 40 tys. znaków na żądanie, plik max 10 MB.
    - Limit częstotliwości per IP: binding Cloudflare Rate Limiting (10 żądań / 60 s) plus drugi licznik w pamięci izolatu.
-   - Dzienny limit 10 analiz na adres (licznik w KV na haszu IP, bez przechowywania adresu) oraz cache wyników identycznych żądań (24 h), żeby jeden użytkownik nie zużył darmowego limitu modeli (u darmowego konta OpenRouter to rząd 50 zapytań na dobę).
-   - Treść pliku nie jest zapisywana. Cache przechowuje tylko wynik dla tekstu już zamaskowanego.
+   - Dzienny limit 10 zapytań do AI na adres (licznik w KV na haszu IP, bez przechowywania adresu; dokument dzielony na fragmenty zużywa jedno zapytanie na fragment) oraz cache wyników identycznych żądań (24 h), który limitu nie zużywa. Chroni to darmowy limit modeli (u darmowego konta OpenRouter to rząd 50 zapytań na dobę).
+   - Treść pliku nie jest zapisywana. Cache przechowuje przez 24 h wynik analizy (podsumowanie, kwoty, daty, nazwy firm; dane osobowe tylko jako znaczniki `[PERSON_1]`) pod kluczem z hasza zamaskowanego tekstu.
 4. **Dane osobowe maskowane przed wywołaniem OpenRouter, nigdy po.**
    - Kolejność w kodzie: odczyt PDF → filtr poleceń → **maskowanie PII w przeglądarce** → żądanie do Workera → **drugie maskowanie w Workerze** → dopiero wtedy wywołanie OpenRouter. Odpowiedź wraca do przeglądarki, gdzie znaczniki są zamieniane z powrotem na wartości (mapowanie istnieje tylko w pamięci przeglądarki).
    - Wykrywane: imiona i nazwiska, e-mail, telefon, PESEL, NIP, REGON (z kontekstem), IBAN i polski NRB, numer karty (Luhn). Nazwy firm, kwoty i daty zostają, bo są potrzebne do wyniku.
@@ -80,8 +80,9 @@ Każdy punkt jest pokryty testami w `tests/` (uruchom `pnpm test`).
    - Filtr zdań przypominających polecenia dla AI (PL i EN) działa w przeglądarce i drugi raz w Workerze.
    - Wynik jest walidowany schematem, kwoty są uziemiane w tekście.
    - Testy: znany ładunek ze strony 4 pliku testowego jest wykrywany i wycinany, treść umowy zostaje.
-6. **Bez `dangerouslySetInnerHTML`** (reguła ESLint `no-restricted-syntax`), bez `any` i `console.log` (reguły ESLint, `pnpm lint`).
-7. **Informacja o wysyłce do AI** jest w stopce aplikacji.
+6. **Bez `dangerouslySetInnerHTML`** (reguła ESLint `no-restricted-syntax`), bez `any` i `console.log` (reguły ESLint, `pnpm lint`). Wynik modelu jest wyświetlany wyłącznie jako tekst React.
+7. **Content-Security-Policy.** GitHub Pages nie pozwala ustawić nagłówków, więc polityka jest w `<meta>` w `index.html`: skrypty tylko z własnej domeny i z `cdn.jsdelivr.net` (silnik OCR), połączenia tylko do Workera i CDN, bez wtyczek i formularzy. `pdfjs-dist` w wersji 6 (poprawka GHSA-hq66-cqwq-w95j); `pnpm audit` bez znalezisk.
+8. **Informacja o wysyłce do AI** jest pod polem wgrywania i w stopce aplikacji.
 
 ## Uruchomienie lokalne
 
@@ -115,7 +116,8 @@ Skrypty: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`.
 ## Znane ograniczenia
 
 - **Czas analizy.** Darmowe modele bywają wolne i przeciążone. Pierwszy w kolejności jest najszybszy z darmowych modeli (`baidu/ernie-5.5-flash-preview:free`): krok AI na dokumencie testowym (12 stron, skan na stronie 11) trwa ok. 5 s, cała analiza ok. 10 do 12 s (poprzednio ok. 66 s na `nvidia/nemotron-3-ultra-550b-a55b:free`, który jest teraz ostatnim z modeli awaryjnych). Limity jednej analizy: łącznie 100 s (mniej niż 120 s po stronie przeglądarki) i najwyżej 4 zapytania do OpenRouter, żeby Worker nie wydawał darmowych zapytań na żądanie, na które nikt już nie czeka; krok AI zwykle kończy się w ok. 10 s. Limit czasu jednego modelu to 30 s, potem Worker przechodzi do następnego, więc zawieszony model nie blokuje analizy na minutę. Darmowe modele bywają przeciążone: wtedy czas rośnie (pomiar z awarią pierwszego modelu: ponad 80 s przed zmianą limitu), a przy dużym obciążeniu OpenRouter odpowiedź 429/503 jest możliwa (UI proponuje ponowienie). Podczas analizy UI podaje spodziewany czas.
-- **Limity darmowego konta.** Ok. 50 zapytań na dobę dla całej aplikacji. Dlatego jest cache i dzienny limit na adres.
+- **Limity darmowego konta.** Ok. 50 zapytań na dobę dla całej aplikacji. Dlatego jest cache i dzienny limit 10 zapytań na adres; kilka osób za jednym adresem IP (np. biuro) dzieli ten limit.
+- **Anuluj** wraca do ekranu startowego, ale nie przerywa już wysłanego zapytania do AI (wynik jest odrzucany).
 - **Wykrywanie osób to heurystyka**, nie NER (patrz Bezpieczeństwo, pkt 4).
 - **OCR** pobiera dane językowe z CDN przy pierwszym użyciu i jest wolny dla długich skanów. Wartości z OCR mogą zawierać błędy rozpoznania (UI to zaznacza).
 - Filtr ukrytego tekstu mierzy kontrast na wyrenderowanej stronie, więc ukryty tekst położony dokładnie na innej treści lub obrazie może go nie wykryć. Obejmuje do 60 pierwszych stron.

@@ -32,3 +32,13 @@ Kod przeglądałem przez wyniki narzędzi (typy, lint, testy) i uruchomienia na 
 - **Czas 66 s.** AI założyło, że największy model będzie najdokładniejszy, więc ustawiło go jako pierwszy. Pomiar pokazał, że dla tego zadania (ekstrakcja do JSON) szybki model `baidu/ernie-5.5-flash-preview:free` daje te same kwoty i 5 s zamiast 57 s. Zmiana to kolejność modeli, nie prompt.
 - **Kolejne błędy znalezione w teście całościowym.** Zła polska liczba mnoga („Pominięto 1 kwot”) i mieszany zapis walut (`8600,00 €` obok `890,00 USD`). Naprawione wspólną funkcją formatującą z kodem ISO i grupowaniem tysięcy.
 - **Odporność.** Gdy szybki model dwukrotnie zwrócił niepoprawny JSON, całość kończyła się błędem. Teraz kolejna próba idzie na następny model z listy.
+
+## Przegląd zgodności z briefem
+
+Na koniec zleciłem AI przegląd całości punkt po punkcie z briefem (bezpieczeństwo, wydajność, architektura, UX). Znalezione i poprawione błędy AI:
+
+- **Za dużo ponownych prób.** Brief mówi „1 ponowna próba, potem komunikat błędu”, a AI przy poprawce odporności ustawiło 3 próby. Teraz jest dokładnie jedna ponowna próba na kolejnym modelu.
+- **Długi dokument przekraczał limit Workera.** Fragmenty po 14 tys. znaków dawały dla najdłuższego dokumentu 12 do 14 zapytań w ciągu minuty, a Worker przepuszcza 10 na minutę z jednego adresu. Fragment ma teraz rozmiar jednego zapytania (28 tys. znaków), test sprawdza, że najdłuższy dokument mieści się w limicie.
+- **`pnpm worker:dev` nie czytał `worker/.dev.vars`.** Flaga `--env-file .env` wyłącza w wranglerze odczyt `.dev.vars`, więc lokalny Worker startował bez klucza i z produkcyjnym `Origin`. Usunąłem flagę; instrukcja z README działa.
+- **Podatna wersja pdf.js.** `pnpm audit` zgłaszał `pdfjs-dist` 5 (GHSA-hq66-cqwq-w95j, wykonanie skryptu ze złośliwego PDF) i krytyczne zależności Vitest 3. Aktualizacja do pdf.js 6 i Vitest 4 oraz polityka CSP w `index.html`.
+- **Fokus po zmianie widoku** zostawał na `<body>` (wynik, błąd, powrót do startu), a pole pliku było zagnieżdżone w przycisku. Fokus przechodzi teraz do nagłówka nowego widoku.
